@@ -13,27 +13,24 @@ y `CameraMath` se han compilado y probado.
 Prueba del núcleo, sin Gradle:
 `javac -d /tmp/cbc src/main/java/dev/cbc/{BattleCameraStateMachine,CameraMath}.java src/test/java/CoreCheck.java && java -cp /tmp/cbc CoreCheck`
 
-## Controles
-- **R** (la de Cobblemon, se cambia en Controles): con el menú de batalla abierto, pasa a órbita; otra vez, vuelve.
-- En órbita: ratón gira, rueda acerca, WASD/Espacio/Shift desplazan. El jugador no se mueve.
-- Capturar, Huir y Esc devuelven la cámara normal. Con una Poké Ball en la mano también.
+## Cámara
+Plano frontal de tu Pokémon, corte seco, vista amplia desde detrás.
+
+- **R, Capturar, Huir, Esc:** el mod cede la cámara. No toca movimiento, vuelo ni HUD.
+- R otra vez (reabrir el menú) devuelve la vista amplia.
 - "Activar/desactivar cámara cinematográfica": sin tecla asignada.
 
-## Qué verificar contra tu versión de Cobblemon (leído de la 1.6.0; sin confirmar en 1.8.4)
-| Archivo | Depende de |
-|---|---|
-| CobblemonAdapter | `CobblemonClient.battle`, `ClientBattle.side1/side2/minimised/spectating/isPvW`, `PokemonEntity.battleId/SPECIES`, `PokeBallItem` |
-| BattleGUIMixin | `BattleGUI.charTyped`, nombre de la clase `BattleGUI` |
-| PartySendBindingMixin | `PartySendBinding.onRelease`, `setWasDown` |
+## Qué verificar contra tu versión de Cobblemon
+`CobblemonAdapter` es lo único que usa Cobblemon: `CobblemonClient.battle`,
+`ClientBattle.side1/side2/minimised/spectating/isPvW`, `PokemonEntity.battleId/SPECIES`.
 
 No usa paquetes de red.
 
 ## Pruebas manuales
-1. **Batalla salvaje:** plano frontal del rival (~1.2 s), corte seco detrás de tu Pokémon. R no hace nada durante la intro.
-2. **Captura:** Capturar, vuelve la primera persona, lanza la ball; tras sacudidas o escape, R reabre el menú.
-3. **Alternar R:** menú → órbita → menú, diez veces. El jugador no debe moverse en órbita.
-4. **Huir:** Huir, aléjate caminando; al terminar, cámara y movimiento normales.
-5. **Cambiar:** la cámara sigue al nuevo Pokémon (cámara normal mientras no exista la entidad).
-6. **Entrenador/PvP**, con `cutInTrainerBattles` en true y false.
-7. **Espacios cerrados:** cueva o casa, sin ver a través de muros.
-8. Morir o desconectarte en batalla y comprobar que la cámara se restablece.
+1. Batalla salvaje: plano de tu Pokémon (~1.2 s), corte a la vista amplia.
+2. R durante la intro (con el menú ya visible) y después: cámara normal, sin volar. R otra vez: vista amplia.
+3. Capturar: apuntar y lanzar la ball con normalidad.
+4. Huir: alejarte caminando.
+5. Cambiar y debilitar: la cámara mantiene el encuadre hasta que sale el nuevo Pokémon.
+6. Cueva o casa: sin ver a través de muros.
+7. Fin de batalla: cámara normal.

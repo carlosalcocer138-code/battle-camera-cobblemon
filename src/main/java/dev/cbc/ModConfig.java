@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** config/cbc.json. La tecla R se cambia en Opciones > Controles (es la de Cobblemon). */
+/** config/cbc.json. La R es la de Cobblemon; el mod no la toca. */
 public final class ModConfig {
     public boolean cutInWildBattles = true;
     public boolean cutInTrainerBattles = true;
@@ -18,17 +18,9 @@ public final class ModConfig {
     public double introHeight = 0.4;
     public double introSideAngleDegrees = 12;
 
-    public double behindDistance = 2.8;
-    public double behindHeight = 1.2;
-    public double shoulderOffset = 0.7;
-    /** 0 = corte seco. */
-    public double transitionSeconds = 0;
-
-    public boolean orbitOnCobblemonKey = true;
-    public double orbitMinRadius = 2;
-    public double orbitMaxRadius = 16;
-    public double orbitPanSpeed = 5;
-    public double orbitMaxPan = 8;
+    public double pullbackDistance = 3.5;
+    public double pullbackHeight = 1.8;
+    public double shoulderOffset = 0.8;
 
     public boolean hidePlayerModel = true;
 

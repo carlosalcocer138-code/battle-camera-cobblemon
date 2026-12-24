@@ -6,8 +6,8 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 
 /**
- * La órbita usa la tecla de Cobblemon (R por defecto, ver PartySendBindingMixin y BattleGUIMixin).
- * Aquí solo se registra un interruptor opcional, sin tecla asignada.
+ * La R es de Cobblemon y aquí no se intercepta.
+ * Solo se registra un interruptor opcional, sin tecla asignada.
  */
 public final class KeyInputHandler {
     private KeyInputHandler() {}

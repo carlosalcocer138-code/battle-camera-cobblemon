@@ -5,7 +5,6 @@ import com.cobblemon.mod.common.client.battle.ActiveClientBattlePokemon;
 import com.cobblemon.mod.common.client.battle.ClientBattle;
 import com.cobblemon.mod.common.client.battle.ClientBattleSide;
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
-import com.cobblemon.mod.common.item.PokeBallItem;
 import net.minecraft.client.Minecraft;
 
 import java.util.Comparator;
@@ -14,7 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * ÚNICO lugar que toca la API de Cobblemon (además de los dos mixins).
+ * ÚNICO lugar que toca la API de Cobblemon (no hay mixins sobre Cobblemon).
  * VERIFICAR contra tu JAR: se escribió leyendo el código de la 1.6.0.
  */
 public final class CobblemonAdapter {
@@ -44,12 +43,6 @@ public final class CobblemonAdapter {
             }
         }
         return new Snapshot(battle.getBattleId(), battle.isPvW(), battle.getMinimised(), ally, enemy);
-    }
-
-    public static boolean holdingPokeBall() {
-        var player = Minecraft.getInstance().player;
-        return player != null && (player.getMainHandItem().getItem() instanceof PokeBallItem
-                || player.getOffhandItem().getItem() instanceof PokeBallItem);
     }
 
     /** En dobles elige siempre el mismo para que el plano no salte. */

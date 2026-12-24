@@ -11,43 +11,21 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+/** Solo decide desde dónde se mira. No toca input, movimiento ni permisos del jugador. */
 public final class CameraController {
     public static final CameraController INSTANCE = new CameraController();
 
     private final BattleCameraStateMachine machine = new BattleCameraStateMachine();
     private boolean enabled = true;
-    private boolean orbitRequested;
-    private float orbitYaw, orbitPitch;
-    private boolean orbitReady;
-    private double orbitRadius;
-    private V pan = new V(0, 0, 0);
-    private long lastNanos;
-    private State lastState = State.IDLE;
-    private Pose lastPose, fromPose;
-    private double blend;
     private boolean overriding;
+    private long lastNanos;
+    /** Último encuadre amplio: se mantiene mientras falta una entidad (cambios, debilitados). */
+    private Pose heldPose;
+    private Object heldBattle;
 
-    public State state() { return machine.state(); }
-    public boolean blocksToggleKey() { return enabled && machine.inIntro(); }
-    /** true solo si la órbita está realmente en pantalla; así no se bloquea el input a ciegas. */
-    public boolean orbiting() { return overriding && machine.state() == State.FREE_ROAM_R; }
     public boolean overriding() { return overriding; }
 
     public void toggleEnabled() { enabled = !enabled; }
-
-    public void requestOrbit() {
-        if (ModConfig.get().orbitOnCobblemonKey) orbitRequested = true;
-    }
-
-    public void rotate(double dx, double dy) {
-        orbitYaw += (float) (dx * 0.15);
-        orbitPitch = (float) Math.clamp(orbitPitch + dy * 0.15, -10, 80);
-    }
-
-    public void zoom(double scroll) {
-        ModConfig cfg = ModConfig.get();
-        orbitRadius = Math.clamp(orbitRadius - scroll * 0.8, cfg.orbitMinRadius, cfg.orbitMaxRadius);
-    }
 
     /** Se llama una vez por frame desde CameraMixin. null = cámara vanilla. */
     public Pose frame(float partialTick) {
@@ -59,7 +37,6 @@ public final class CameraController {
         lastNanos = now;
 
         var snap = enabled ? CobblemonAdapter.read() : null;
-        if (snap == null || !snap.minimised()) orbitRequested = false;
 
         boolean menuOpen = mc.screen != null && !(mc.screen instanceof ChatScreen)
                 && !mc.screen.getClass().getName().endsWith(".BattleGUI");
@@ -67,93 +44,64 @@ public final class CameraController {
         State state = machine.update(new BattleCameraStateMachine.Input(
                 snap == null ? null : snap.battleId(),
                 snap != null && (snap.wild() ? cfg.cutInWildBattles : cfg.cutInTrainerBattles),
-                snap != null && snap.enemy() != null,
+                snap != null && snap.ally() != null,
                 snap != null && snap.minimised(),
-                orbitRequested,
                 menuOpen,
-                CobblemonAdapter.holdingPokeBall(),
                 cfg.introSeconds), dt);
 
-        if (state != State.FREE_ROAM_R) orbitReady = false;
+        if (snap == null || !snap.battleId().equals(heldBattle)) {
+            heldPose = null;
+            heldBattle = snap == null ? null : snap.battleId();
+        }
 
-        Pose target = snap == null ? null : target(state, snap, partialTick, dt);
-
-        if (state != lastState) {
-            fromPose = lastPose;
-            blend = 0;
-            lastState = state;
+        Pose pose = null;
+        if (state == State.INTRO_ALLY_SHOT) {
+            pose = allyShot(snap, partialTick, cfg);
+        } else if (state == State.BATTLE_PULLBACK_VIEW) {
+            if (snap.ally() != null && snap.enemy() != null) heldPose = pullback(snap, partialTick, cfg);
+            pose = heldPose;
         }
-        overriding = target != null;
-        if (target == null) {
-            lastPose = null;
-            return null;
-        }
-        if (fromPose != null && cfg.transitionSeconds > 0 && blend < 1) {
-            blend = Math.min(1, blend + dt / cfg.transitionSeconds);
-            target = CameraMath.lerp(fromPose, target, blend);
-        }
-        lastPose = target;
-        return target;
+        overriding = pose != null;
+        return pose;
     }
 
-    private Pose target(State state, CobblemonAdapter.Snapshot snap, float pt, double dt) {
-        ModConfig cfg = ModConfig.get();
-        var enemy = snap.enemy();
+    private static Pose allyShot(CobblemonAdapter.Snapshot snap, float pt, ModConfig cfg) {
         var ally = snap.ally();
+        V subject = center(ally, pt);
+        Entity opponent = snap.enemy() != null ? snap.enemy() : Minecraft.getInstance().player;
+        V other = center(opponent, pt);
+        // Sin rival todavía: el jugador suele estar detrás del aliado, así que se invierte la referencia
+        if (snap.enemy() == null) other = subject.add(subject.sub(other));
+        double size = size(ally);
+        V pos = CameraMath.frontPosition(subject, other, cfg.introDistance * size,
+                cfg.introHeight * size, cfg.introSideAngleDegrees);
+        return CameraMath.lookAt(collide(subject, pos, ally), subject);
+    }
 
-        if (state == State.INTRO_ENEMY_SHOT && enemy != null) {
-            V look = center(enemy, pt);
-            V other = ally != null ? center(ally, pt) : center(Minecraft.getInstance().player, pt);
-            double size = size(enemy);
-            V pos = CameraMath.frontPosition(look, other, cfg.introDistance * size,
-                    cfg.introHeight * size, cfg.introSideAngleDegrees);
-            return CameraMath.lookAt(collide(look, pos, enemy), look);
-        }
-
-        if (ally == null || enemy == null) return null;
+    private static Pose pullback(CobblemonAdapter.Snapshot snap, float pt, ModConfig cfg) {
+        var ally = snap.ally();
         V a = center(ally, pt);
-        V e = center(enemy, pt);
+        V e = center(snap.enemy(), pt);
+        V look = a.add(e).mul(0.5);
+        double size = Math.max(size(ally), size(snap.enemy()));
 
-        if (state == State.BATTLE_BEHIND_PLAYER_MON) {
-            double size = size(ally);
-            V pos = CameraMath.behindPosition(a, e, cfg.behindDistance * size,
-                    cfg.behindHeight * size, cfg.shoulderOffset * size);
-            V look = a.add(e.sub(a).mul(0.65));
-            return CameraMath.lookAt(collide(a, pos, ally), look);
-        }
-
-        if (state == State.FREE_ROAM_R) {
-            V mid = a.add(e).mul(0.5);
-            if (!orbitReady) {
-                orbitReady = true;
-                // Arranca mirando desde detrás del aliado
-                orbitYaw = CameraMath.lookAt(a, e).yaw();
-                orbitPitch = 20;
-                orbitRadius = Math.clamp(e.sub(a).length(), 4, cfg.orbitMaxRadius);
-                pan = new V(0, 0, 0);
+        // Si un muro obliga a pegarse, se prueba más arriba antes de aceptar un plano cerrado
+        V best = null;
+        double bestRoom = -1;
+        for (double lift : new double[] {0, 1.5, 3}) {
+            V wanted = CameraMath.pullbackPosition(a, e, cfg.pullbackDistance * size,
+                    cfg.pullbackHeight * size + lift, cfg.shoulderOffset * size);
+            V allowed = collide(look, wanted, ally);
+            double room = allowed.sub(look).length();
+            if (room > bestRoom + 0.5) {
+                best = allowed;
+                bestRoom = room;
             }
-            pan(dt, cfg);
-            V pivot = mid.add(pan);
-            V pos = collide(pivot, CameraMath.orbitPosition(pivot, orbitYaw, orbitPitch, orbitRadius), ally);
-            return new Pose(pos, orbitYaw, orbitPitch);
         }
-        return null;
+        return CameraMath.lookAt(best, look);
     }
 
-    private void pan(double dt, ModConfig cfg) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null) return;
-        double f = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
-        double r = (mc.options.keyRight.isDown() ? 1 : 0) - (mc.options.keyLeft.isDown() ? 1 : 0);
-        double u = (mc.options.keyJump.isDown() ? 1 : 0) - (mc.options.keyShift.isDown() ? 1 : 0);
-        double y = Math.toRadians(orbitYaw);
-        V forward = new V(-Math.sin(y), 0, Math.cos(y));
-        V next = pan.add(forward.mul(f).add(CameraMath.right(forward).mul(r)).add(new V(0, u, 0))
-                .mul(cfg.orbitPanSpeed * dt));
-        if (next.length() <= cfg.orbitMaxPan) pan = next;
-    }
-
-    /** Igual que la tercera persona vanilla: varios rayos para que el plano cercano no atraviese muros. */
+    /** Varios rayos para que el plano cercano no atraviese muros. */
     private static V collide(V from, V to, Entity context) {
         V delta = to.sub(from);
         double length = delta.length();

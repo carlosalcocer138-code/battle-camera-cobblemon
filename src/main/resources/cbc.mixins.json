@@ -5,11 +5,9 @@
   "client": [
     "CameraMixin",
     "GameRendererMixin",
-    "GuiMixin",
-    "MouseHandlerMixin",
-    "KeyboardInputMixin",
-    "BattleGUIMixin",
-    "PartySendBindingMixin"
+    "GuiMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

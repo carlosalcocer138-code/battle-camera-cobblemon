@@ -33,31 +33,22 @@ public final class CameraMath {
         return new Pose(from, yaw, pitch);
     }
 
-    /** Plano frontal tres cuartos: la cámara se coloca entre el rival y el aliado. */
-    public static V frontPosition(V enemy, V ally, double distance, double height, double sideDegrees) {
-        V toAlly = flatDir(enemy, ally);
+    /** Plano frontal tres cuartos de subject, desde el lado de opponent y sin rebasarlo. */
+    public static V frontPosition(V subject, V opponent, double distance, double height, double sideDegrees) {
+        V toOpponent = flatDir(subject, opponent);
+        double separation = Math.hypot(opponent.x() - subject.x(), opponent.z() - subject.z());
+        double d = separation > 2 ? Math.min(distance, separation * 0.7) : distance;
         double a = Math.toRadians(sideDegrees);
-        V dir = toAlly.mul(Math.cos(a)).add(right(toAlly).mul(Math.sin(a)));
-        return enemy.add(dir.mul(distance)).add(UP.mul(height));
+        V dir = toOpponent.mul(Math.cos(a)).add(right(toOpponent).mul(Math.sin(a)));
+        return subject.add(dir.mul(d)).add(UP.mul(height));
     }
 
-    /** Sobre el hombro del aliado, mirando hacia el rival. */
-    public static V behindPosition(V ally, V enemy, double back, double height, double shoulder) {
+    /** Vista amplia trasera: cuanto más separados estén, más se aleja y sube. */
+    public static V pullbackPosition(V ally, V enemy, double back, double height, double shoulder) {
         V forward = flatDir(ally, enemy);
-        return ally.sub(forward.mul(back)).add(right(forward).mul(shoulder)).add(UP.mul(height));
-    }
-
-    public static V orbitPosition(V pivot, float yaw, float pitch, double radius) {
-        double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
-        V look = new V(-Math.sin(y) * Math.cos(p), -Math.sin(p), Math.cos(y) * Math.cos(p));
-        return pivot.sub(look.mul(radius));
-    }
-
-    public static Pose lerp(Pose a, Pose b, double t) {
-        double s = t * t * (3 - 2 * t);
-        float dyaw = ((b.yaw() - a.yaw()) % 360 + 540) % 360 - 180; // camino corto
-        return new Pose(a.pos().add(b.pos().sub(a.pos()).mul(s)),
-                (float) (a.yaw() + dyaw * s),
-                (float) (a.pitch() + (b.pitch() - a.pitch()) * s));
+        double separation = Math.hypot(enemy.x() - ally.x(), enemy.z() - ally.z());
+        return ally.sub(forward.mul(back + separation * 0.35))
+                .add(right(forward).mul(shoulder))
+                .add(UP.mul(height + separation * 0.2));
     }
 }

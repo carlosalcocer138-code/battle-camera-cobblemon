@@ -6,15 +6,14 @@ import java.util.Objects;
 public final class BattleCameraStateMachine {
     public enum State {
         IDLE,
-        WAITING_ENEMY,              // batalla iniciada, la entidad rival aún no llega
-        INTRO_ENEMY_SHOT,
-        BATTLE_BEHIND_PLAYER_MON,
-        FREE_ROAM_R,
-        PLAYER_VIEW                 // Capturar, Huir o Esc: cámara normal
+        WAITING_ALLY,           // batalla iniciada, tu Pokémon aún no sale
+        INTRO_ALLY_SHOT,
+        BATTLE_PULLBACK_VIEW,
+        NATIVE_VIEW             // R, Capturar, Huir o Esc: el mod no toca la cámara
     }
 
-    public record Input(Object battleId, boolean introAllowed, boolean enemyReady, boolean minimised,
-                        boolean orbitRequested, boolean menuOpen, boolean holdingBall, double introSeconds) {}
+    public record Input(Object battleId, boolean introAllowed, boolean allyReady, boolean minimised,
+                        boolean menuOpen, double introSeconds) {}
 
     private static final double MAX_WAIT = 5.0;
 
@@ -26,10 +25,6 @@ public final class BattleCameraStateMachine {
         return state;
     }
 
-    public boolean inIntro() {
-        return state == State.INTRO_ENEMY_SHOT || state == State.WAITING_ENEMY;
-    }
-
     public State update(Input in, double deltaSeconds) {
         if (in.battleId() == null) {
             battleId = null;
@@ -37,29 +32,25 @@ public final class BattleCameraStateMachine {
         }
         if (!Objects.equals(battleId, in.battleId())) {
             battleId = in.battleId();
-            enter(in.introAllowed() ? State.WAITING_ENEMY : afterIntro(in));
+            enter(in.introAllowed() ? State.WAITING_ALLY : afterIntro(in));
         }
 
         elapsed += deltaSeconds;
 
-        if (inIntro()) {
-            // Cancelación segura: otro menú, o el jugador ya eligió Capturar/Huir
+        if (state == State.WAITING_ALLY || state == State.INTRO_ALLY_SHOT) {
+            // Cancelación segura: otro menú, o el menú de batalla minimizado
             if (in.menuOpen() || in.minimised()) return enter(afterIntro(in));
-            if (state == State.WAITING_ENEMY) {
-                if (in.enemyReady()) return enter(State.INTRO_ENEMY_SHOT);
-                if (elapsed >= MAX_WAIT) return enter(afterIntro(in));
-                return state;
+            if (state == State.WAITING_ALLY) {
+                if (in.allyReady()) return enter(State.INTRO_ALLY_SHOT);
+                return elapsed >= MAX_WAIT ? enter(afterIntro(in)) : state;
             }
-            if (!in.enemyReady() || elapsed >= in.introSeconds()) return enter(afterIntro(in));
-            return state;
+            return !in.allyReady() || elapsed >= in.introSeconds() ? enter(afterIntro(in)) : state;
         }
         return enter(afterIntro(in));
     }
 
-    private State afterIntro(Input in) {
-        if (!in.minimised()) return State.BATTLE_BEHIND_PLAYER_MON;
-        // Con una Poké Ball en la mano se devuelve la primera persona para apuntar
-        return in.orbitRequested() && !in.holdingBall() ? State.FREE_ROAM_R : State.PLAYER_VIEW;
+    private static State afterIntro(Input in) {
+        return in.minimised() ? State.NATIVE_VIEW : State.BATTLE_PULLBACK_VIEW;
     }
 
     private State enter(State next) {
