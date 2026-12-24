@@ -1,0 +1,35 @@
+plugins {
+    id 'fabric-loom' version '1.10-SNAPSHOT'
+}
+
+version = project.mod_version
+group = 'dev.cbc'
+
+repositories {
+    maven { url = 'https://maven.impactdev.net/repository/development/' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()   // los mismos nombres que usa Cobblemon
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    modImplementation "net.fabricmc:fabric-language-kotlin:${fabric_kotlin_version}"
+
+    // Recomendado: copia tu Cobblemon-fabric-*.jar en libs/ para compilar contra tu versión exacta
+    def jars = fileTree('libs') { include '*.jar' }
+    if (jars.isEmpty()) {
+        modImplementation "com.cobblemon:fabric:${cobblemon_version}"
+    } else {
+        modImplementation files(jars)
+    }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}

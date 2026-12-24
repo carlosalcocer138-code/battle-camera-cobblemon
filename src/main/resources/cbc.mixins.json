@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "dev.cbc.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CameraMixin",
+    "GameRendererMixin",
+    "GuiMixin",
+    "MouseHandlerMixin",
+    "KeyboardInputMixin",
+    "BattleGUIMixin",
+    "PartySendBindingMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

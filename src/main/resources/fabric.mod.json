@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "cbc",
+  "version": "${version}",
+  "name": "Cobblemon Cinematic Battle Camera",
+  "description": "Cámara cinematográfica para batallas de Cobblemon.",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.cbc.CinematicBattleCameraClient"] },
+  "mixins": ["cbc.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.17.2",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "cobblemon": "*"
+  }
+}
